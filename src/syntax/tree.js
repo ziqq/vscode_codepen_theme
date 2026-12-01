@@ -457,7 +457,8 @@ function classify(root, source, language) {
       const name = field(node, 'name') ?? firstIdentifier(node);
       declare(name, 'type', smallest(blocks, node) ?? region(root));
     }
-    if (functionKinds.has(node.type)) {
+    // Dart operators have a function scope, but no identifier to bind as their name.
+    if (functionKinds.has(node.type) && node.type !== 'operator_signature') {
       let name = field(node, 'name') ?? field(node, 'function') ?? firstIdentifier(node);
       if (/lambda|closure|anonymous|function_literal/.test(node.type)) name = undefined;
       if (language === 'cpp' || language === 'c' || language === 'cuda-cpp') {
