@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4
+- **FIXED**: Dart operator return types use the same highlighting as other type annotations
+
 ## 1.0.3
 - **FIXED**: fenced examples in documentation comments use a single muted foreground across languages with syntax refinement
 

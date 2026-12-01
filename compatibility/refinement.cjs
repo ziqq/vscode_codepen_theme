@@ -205,7 +205,7 @@ void «blue|main»() {
   abstract final «white|String» «purple|type»;
   final «white|String» «purple|message»;
   final «white|FocusNode» «purple|_focusNode» = «yellow|FocusNode»();
-  bool «yellow|operator» ==(«white|Object» «blue|other») =>
+  «white|bool» «yellow|operator» ==(«white|Object» «blue|other») =>
       «yellow|identical»(this, «blue|other») || «blue|other» is StateBase && «purple|type» == «blue|other».«purple|type»;
 }`],
   ['dart', `class «blue|FlowState» {
