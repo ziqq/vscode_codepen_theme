@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.5
+- **FIXED**: Swift local bindings, class members, and type references use their intended colors, including in files with `try await` conditions
+
 ## 1.0.4
 - **FIXED**: Dart operator return types use the same highlighting as other type annotations
 
