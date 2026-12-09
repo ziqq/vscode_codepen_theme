@@ -1,7 +1,8 @@
 # Syntax refinement dependencies
 
-The parsers below are distributed without modification as WebAssembly files from
-`tree-sitter-wasm` 1.1.6. Its package integrity is pinned in `package-lock.json`.
+The parsers below are distributed without modification as WebAssembly files.
+Swift comes from `@lumis-sh/wasm-swift` 0.26.7. The remaining parsers come from
+`tree-sitter-wasm` 1.1.6. Both package integrity hashes are pinned in `package-lock.json`.
 Only the listed parsers are included; editor queries and unrelated parsers are not.
 
 | Parser | Upstream source | License and copyright |
@@ -21,7 +22,7 @@ Only the listed parsers are included; editor queries and unrelated parsers are n
 | Ruby | https://github.com/tree-sitter/tree-sitter-ruby/tree/v0.23.1 | MIT; Copyright (c) 2016 Rob Rix |
 | Rust | https://github.com/tree-sitter/tree-sitter-rust/tree/v0.24.0 | MIT; Copyright (c) 2017 Maxim Sokolov |
 | SQL | https://github.com/DerekStride/tree-sitter-sql/tree/v0.3.11 | MIT; Copyright (c) 2021 Derek Stride |
-| Swift | https://github.com/alex-pinkus/tree-sitter-swift/tree/0.7.1 | MIT; Copyright (c) 2021 alex-pinkus |
+| Swift | https://github.com/leandrocp/tree-sitter-swift/tree/b241aa0192f5b2f9865c926914989864e782628c | MIT; Copyright (c) 2021 alex-pinkus |
 | Bash | https://github.com/tree-sitter/tree-sitter-bash/tree/v0.25.1 | MIT; Copyright (c) 2017 Max Brunsfeld |
 | HTML | https://github.com/tree-sitter/tree-sitter-html/tree/v0.23.2 | MIT; Copyright (c) 2014 Max Brunsfeld |
 | Svelte | https://github.com/Himujjal/tree-sitter-svelte/tree/60ea1d673a1a3eeeb597e098d9ada9ed0c79ef4b | MIT; Copyright © Himujjal Upadhyaya <himu@tuta.io> |

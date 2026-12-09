@@ -52,6 +52,8 @@ const dartConstructorKinds = new Set(['constructor_signature', 'constant_constru
   'factory_constructor_signature', 'redirecting_factory_constructor_signature']);
 const blockKinds = new Set(['block', 'compound_statement', 'for_statement', 'for_in_statement',
   'for_expression', 'enhanced_for_statement', 'for_range_loop', 'catch_clause']);
+const swiftCallableKinds = new Set(['init_declaration', 'deinit_declaration', 'lambda_literal', 'computed_property']);
+const swiftConditionalKinds = new Set(['if_statement', 'guard_statement', 'while_statement']);
 const typeKinds = /^(?:primitive_type|predefined_type|integral_type|floating_point_type|boolean_type|void_type|user_type|type|generic_type|type_annotation|type_arguments|type_parameters|type_parameter|type_parameter_list|nullable_type|reference_type|array_type|function_type|parameter_type_list)$/;
 const stringKinds = /^(?:string|.*string_literal|interpreted_string_literal|raw_string_literal|char_literal|character_literal|encapsed_string|symbol_literal|external_command|heredoc_body)$/;
 const numericKinds = /^(?:(?:hex_|decimal_|octal_|binary_)?(?:integer|floating_point)_literal|number_literal|int_literal|float_literal|integer|float|number)$/;
@@ -336,8 +338,8 @@ function classify(root, source, language) {
   };
   for (const node of nodes) {
     if ((classKinds.has(node.type) || node.type === 'impl_item') && node.id !== root.id) classes.push(region(node));
-    if (blockKinds.has(node.type)) blocks.push(region(node));
-    if (functionKinds.has(node.type)) {
+    if (blockKinds.has(node.type) || (language === 'swift' && node.type === 'statements')) blocks.push(region(node));
+    if (functionKinds.has(node.type) || (language === 'swift' && swiftCallableKinds.has(node.type))) {
       functions.push(language === 'dart' && /signature$/.test(node.type) ? signatureRegion(node) : region(node));
     }
   }
@@ -380,6 +382,27 @@ function classify(root, source, language) {
     const entries = bindings.get(node.text) ?? [];
     entries.push(entry);
     bindings.set(node.text, entries);
+  }
+  /**
+   * Make Swift bindings visible after their initializer, in later conditions,
+   * and in the success path. A guard's success path follows the statement.
+   *
+   * @param {import('web-tree-sitter').Node} statement Swift conditional statement.
+   * @returns {void} The declaration and its visible source ranges are indexed.
+   */
+  function declareSwiftConditions(statement) {
+    const elseClause = statement.children.find((child) => child.type === 'else');
+    const end = elseClause?.startIndex ?? statement.endIndex;
+    for (const binding of statement.childrenForFieldName('bound_identifier')) {
+      let separator = binding.nextSibling;
+      while (separator && ![',', '{', 'else'].includes(separator.type)) {
+        separator = separator.nextSibling;
+      }
+      declare(binding, 'variable', { node: statement, start: separator?.startIndex ?? end, end });
+      if (statement.type === 'guard_statement') {
+        declare(binding, 'variable', { node: statement, start: statement.endIndex, end: statement.parent.endIndex });
+      }
+    }
   }
   /**
    * Choose between enclosing class and function ownership by lexical nesting.
@@ -449,6 +472,7 @@ function classify(root, source, language) {
 
   // Declarations establish local binding identity before uses are classified.
   for (const node of nodes) {
+    if (language === 'swift' && swiftConditionalKinds.has(node.type)) declareSwiftConditions(node);
     if (language === 'dart' && node.type === 'import_specification') {
       const name = node.namedChildren.filter((child) => isIdentifier(child)).at(-1);
       declare(name, 'namespace', region(root));
@@ -509,7 +533,8 @@ function classify(root, source, language) {
     }
     if (propertyNode(node)) set(node, dartQualifiedConstructor(node) ? 'yellow' : 'purple');
     if (declarations.has(node.id) || node.type === 'type_identifier' || node.type === 'namespace_identifier') continue;
-    const param = ancestor(node, (item) => /^(?:formal_parameter|simple_parameter|parameter|parameter_declaration|typed_parameter|default_parameter|class_parameter|property_promotion_parameter|constructor_param)$/.test(item.type));
+    const param = ancestor(node, (item) => (language === 'swift' && item.type === 'lambda_parameter') ||
+      /^(?:formal_parameter|simple_parameter|parameter|parameter_declaration|typed_parameter|default_parameter|class_parameter|property_promotion_parameter|constructor_param)$/.test(item.type));
     if (param && !ancestor(node, (item) => item.id !== param.id && typeKinds.test(item.type)) &&
         (isField(node, 'name') || isField(node, 'pattern') || isField(node, 'declarator') ||
           firstIdentifier(param)?.id === node.id || parent.type === 'variable_name')) {
@@ -564,7 +589,9 @@ function classify(root, source, language) {
       const member = memberContext(declaration);
       const constant = language === 'dart' && dartConstantDeclaration(declaration) ||
         language === 'java' && javaConstantDeclaration(declaration);
-      declare(node, constant ? 'constant' : member ? 'member' : 'variable', member ? classOf(node) : undefined);
+      const scope = member ? classOf(node) : language === 'swift' ? smallest(blocks, node) : undefined;
+      declare(node, constant ? 'constant' : member ? 'member' : 'variable',
+        language === 'swift' && !member && scope ? { ...scope, start: declaration.endIndex } : scope);
     }
     // `abstract`/`external` Dart fields have no storage and behave like getters.
     if (language === 'dart' && parent.type === 'identifier_list' && parent.parent?.type === 'declaration') {
@@ -611,6 +638,7 @@ function classify(root, source, language) {
     }
     if (roles.has(node.id)) return roles.get(node.id);
     const parent = node.parent;
+    if (language === 'swift' && node.firstChild?.type === 'async') return 'yellow';
     if (language === 'sql') {
       if (ancestor(node, (item) => item.type === 'invocation')) return 'yellow';
       return ancestor(node, (item) => item.type === 'field') ? 'purple' : 'blue';
@@ -630,6 +658,8 @@ function classify(root, source, language) {
         Number(contains(b, node)) - Number(contains(a, node)) ||
         (a.end - a.start) - (b.end - b.start) || b.node.startIndex - a.node.startIndex);
     const binding = candidates[0];
+    if (language === 'swift' && (node.text === 'Self' ||
+        (binding?.kind === 'type' && parent.type === 'navigation_expression' && isField(node, 'target')))) return 'white';
     if (binding?.kind === 'namespace') return 'yellow';
     if (dartQualifiedConstructor(node)) return 'yellow';
     if (!binding && dartInvokedRoot(node)) return 'yellow';
