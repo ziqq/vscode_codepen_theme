@@ -1,6 +1,6 @@
 # Syntax refinement dependencies
 
-The parsers below are distributed without modification as WebAssembly files.
+The WebAssembly parsers below are distributed using lossless Brotli compression.
 Swift comes from `@lumis-sh/wasm-swift` 0.26.7. The remaining parsers come from
 `tree-sitter-wasm` 1.1.6. Both package integrity hashes are pinned in `package-lock.json`.
 Only the listed parsers are included; editor queries and unrelated parsers are not.

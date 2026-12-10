@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
+const { brotliCompressSync, constants } = require('node:zlib');
 const { grammars, fenceGrammars } = require('./syntax/tree');
 const palette = require('./colors');
 const { themeVariants } = require('./theme-variants');
@@ -45,7 +46,10 @@ function runtimeFiles() {
     const source = grammar === 'swift'
       ? 'node_modules/@lumis-sh/wasm-swift/tree-sitter-swift.wasm'
       : `node_modules/tree-sitter-wasm/out/${grammar}/tree-sitter-${grammar}.wasm`;
-    add(`grammars/${grammar}.wasm`, source);
+    const bytes = fs.readFileSync(path.join(root, source));
+    files.set(`grammars/${grammar}.wasm.br`, brotliCompressSync(bytes, {
+      params: { [constants.BROTLI_PARAM_QUALITY]: 6 },
+    }));
   }
   const manifest = Object.fromEntries([...files].map(([name, bytes]) =>
     [name, createHash('sha256').update(bytes).digest('hex')]));
@@ -63,6 +67,8 @@ function buildRuntime() {
     const target = path.join(runtimeDirectory, name);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     if (!fs.existsSync(target) || !fs.readFileSync(target).equals(bytes)) fs.writeFileSync(target, bytes);
+    // Remove the uncompressed copy left by older builds after writing its replacement.
+    if (name.endsWith('.wasm.br')) fs.rmSync(target.slice(0, -'.br'.length), { force: true });
   }
 }
 
