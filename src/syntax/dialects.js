@@ -77,9 +77,10 @@ function directIdentifiers(node) {
  * @param {import('./spans').Spans} spans Collector receiving dialect overrides.
  * @param {import('web-tree-sitter').Node[]} nodes Flattened named and anonymous nodes from the generic grammar.
  * @param {string} source Original source for token-boundary checks.
+ * @param {boolean} gradle Whether the generic binding pass already handles Gradle calls and selectors.
  * @returns {void} Dialect-specific overrides are added without executing source.
  */
-function groovy(spans, nodes, source) {
+function groovy(spans, nodes, source, gradle) {
   for (const node of nodes) {
     if (node.type === 'class_definition') add(spans, field(node, 'name'), 'blue');
     if (node.type === 'annotation') add(spans, node.namedChildren.find(identifier), 'yellow');
@@ -101,11 +102,11 @@ function groovy(spans, nodes, source) {
     if (node.type === 'type_with_generics') {
       for (const name of node.descendantsOfType('identifier')) add(spans, name, 'white');
     }
-    if (node.type === 'dotted_identifier') {
+    if (!gradle && node.type === 'dotted_identifier') {
       const names = directIdentifiers(node);
       for (const name of names.slice(1)) add(spans, name, 'purple');
     }
-    if (node.type === 'function_call') {
+    if (!gradle && node.type === 'function_call') {
       const fn = field(node, 'function');
       if (identifier(fn)) {
         const prefix = source.slice(Math.max(0, fn.startIndex - 3), fn.startIndex);
@@ -113,7 +114,7 @@ function groovy(spans, nodes, source) {
       }
       else if (fn?.type === 'dotted_identifier') add(spans, directIdentifiers(fn).at(-1), 'purple');
     }
-    if (identifier(node) && node.text === 'it') add(spans, node, 'blue');
+    if (!gradle && identifier(node) && node.text === 'it') add(spans, node, 'blue');
     if (identifier(node) && /\bnew\s*$/.test(source.slice(Math.max(0, node.startIndex - 8), node.startIndex))) {
       add(spans, node, 'yellow', 70);
     }
@@ -443,7 +444,7 @@ function refineDialect(root, source, language) {
   const spans = new Spans(source.length);
   const nodes = collect(root);
   if (language === 'cuda-cpp') cuda(spans, nodes, source);
-  else if (language === 'groovy') groovy(spans, nodes, source);
+  else if (language === 'groovy' || language === 'gradle') groovy(spans, nodes, source, language === 'gradle');
   else if (language === 'julia') julia(spans, nodes);
   else if (language === 'lua') lua(spans, nodes);
   else if (['objective-c', 'objective-cpp'].includes(language)) objectiveC(spans, nodes, source);

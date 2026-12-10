@@ -3,7 +3,7 @@
   "displayName": "CodePen Theme Original",
   "description": "A CodePen-inspired dark color theme for Visual Studio Code. Language grammars are provided by VS Code and recommended language extensions.",
   "icon": "assets/logo.png",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "engines": {
     "vscode": "^1.96.0"
   },
@@ -76,6 +76,7 @@
     ]
   },
   "devDependencies": {
+    "@lumis-sh/wasm-swift": "0.26.7",
     "@vscode/test-electron": "^2.5.2",
     "@vscode/vsce": "4.1.0",
     "playwright-core": "^1.62.1",
@@ -89,7 +90,7 @@
   "overrides": {
     "@vscode/vsce": {
       "glob": "14.0.2",
-      "minimatch": "11.0.1"
+      "minimatch": "11.0.10"
     }
   },
   "scripts": {

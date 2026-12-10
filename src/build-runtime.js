@@ -39,9 +39,13 @@ function runtimeFiles() {
   add('vendor/web-tree-sitter.wasm', 'node_modules/web-tree-sitter/web-tree-sitter.wasm');
   add('licenses/web-tree-sitter-LICENSE', 'node_modules/web-tree-sitter/LICENSE');
   add('licenses/tree-sitter-wasm-LICENSE', 'node_modules/tree-sitter-wasm/LICENSE');
+  add('licenses/lumis-wasm-swift-LICENSE', 'node_modules/@lumis-sh/wasm-swift/LICENSE');
   add('licenses/APACHE-2.0.txt', 'LICENSE');
   for (const grammar of [...new Set([...Object.values(grammars), ...Object.values(fenceGrammars)])].sort()) {
-    add(`grammars/${grammar}.wasm`, `node_modules/tree-sitter-wasm/out/${grammar}/tree-sitter-${grammar}.wasm`);
+    const source = grammar === 'swift'
+      ? 'node_modules/@lumis-sh/wasm-swift/tree-sitter-swift.wasm'
+      : `node_modules/tree-sitter-wasm/out/${grammar}/tree-sitter-${grammar}.wasm`;
+    add(`grammars/${grammar}.wasm`, source);
   }
   const manifest = Object.fromEntries([...files].map(([name, bytes]) =>
     [name, createHash('sha256').update(bytes).digest('hex')]));
