@@ -16,6 +16,8 @@
  */
 
 const path = require('node:path');
+const { readFile } = require('node:fs/promises');
+const { brotliDecompressSync } = require('node:zlib');
 const { Spans } = require('./spans');
 const { addComment, trackComment } = require('./comments');
 const { refineDialect } = require('./dialects');
@@ -211,8 +213,10 @@ async function withTree(source, language, callback) {
   await (initialization ??= Parser.init({ locateFile: () => path.join(__dirname, 'vendor/web-tree-sitter.wasm') }));
   let parser = parsers.get(grammar);
   if (!parser) {
+    const compressed = await readFile(path.join(__dirname, `grammars/${grammar}.wasm.br`));
+    const wasmLanguage = await Language.load(brotliDecompressSync(compressed));
     parser = new Parser();
-    parser.setLanguage(await Language.load(path.join(__dirname, `grammars/${grammar}.wasm`)));
+    parser.setLanguage(wasmLanguage);
     parsers.set(grammar, parser);
   }
   const tree = parser.parse(source);
