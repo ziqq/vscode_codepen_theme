@@ -2,6 +2,7 @@
 
 ## 1.0.5
 - **FIXED**: Swift local bindings, class members, and type references use their intended colors, including in files with `try await` conditions
+- **FIXED**: Gradle Groovy DSL calls and properties use member colors, while local script variables use local colors
 
 ## 1.0.4
 - **FIXED**: Dart operator return types use the same highlighting as other type annotations

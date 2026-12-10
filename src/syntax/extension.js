@@ -222,7 +222,10 @@ function activate(context) {
     const id = ++sequence;
     const timeout = setTimeout(() => fail(new Error('Parser exceeded the 5 second deadline')), 5000);
     requests.set(id, { uri, document, version: document.version, timeout });
-    getWorker().postMessage({ id, source: document.getText(), language: document.languageId });
+    // VS Code registers both .groovy and .gradle with the Groovy language ID.
+    const language = document.languageId === 'groovy' && /\.gradle$/i.test(document.uri.path)
+      ? 'gradle' : document.languageId;
+    getWorker().postMessage({ id, source: document.getText(), language });
   }
   /**
    * Debounce parsing while preserving edit-shifted decorations to avoid color flashes.

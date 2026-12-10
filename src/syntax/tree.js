@@ -205,7 +205,7 @@ function addAnnotations(root, source, spans) {
  * @returns {Promise<T | []>} Callback result, or an empty list for unsupported grammars.
  */
 async function withTree(source, language, callback) {
-  const grammar = grammars[language] ?? fenceGrammars[language];
+  const grammar = language === 'gradle' ? grammars.groovy : grammars[language] ?? fenceGrammars[language];
   if (!grammar) return [];
   const { Parser, Language } = require('./vendor/web-tree-sitter.cjs');
   await (initialization ??= Parser.init({ locateFile: () => path.join(__dirname, 'vendor/web-tree-sitter.wasm') }));
@@ -299,6 +299,7 @@ async function dartConstantsAt(source, offsets) {
  * @returns {import('./spans').Span[]} Merged structural foreground spans.
  */
 function classify(root, source, language) {
+  const gradle = language === 'gradle';
   const spans = new Spans(source.length);
   const nodes = [];
   const stack = [root];
@@ -339,7 +340,8 @@ function classify(root, source, language) {
   for (const node of nodes) {
     if ((classKinds.has(node.type) || node.type === 'impl_item') && node.id !== root.id) classes.push(region(node));
     if (blockKinds.has(node.type) || (language === 'swift' && node.type === 'statements')) blocks.push(region(node));
-    if (functionKinds.has(node.type) || (language === 'swift' && swiftCallableKinds.has(node.type))) {
+    if (functionKinds.has(node.type) || (language === 'swift' && swiftCallableKinds.has(node.type)) ||
+        (gradle && node.type === 'closure')) {
       functions.push(language === 'dart' && /signature$/.test(node.type) ? signatureRegion(node) : region(node));
     }
   }
@@ -589,9 +591,10 @@ function classify(root, source, language) {
       const member = memberContext(declaration);
       const constant = language === 'dart' && dartConstantDeclaration(declaration) ||
         language === 'java' && javaConstantDeclaration(declaration);
-      const scope = member ? classOf(node) : language === 'swift' ? smallest(blocks, node) : undefined;
+      const scope = member ? classOf(node) : language === 'swift' ? smallest(blocks, node) :
+        gradle ? smallest(blocks, node) ?? functionOf(node) ?? region(root) : undefined;
       declare(node, constant ? 'constant' : member ? 'member' : 'variable',
-        language === 'swift' && !member && scope ? { ...scope, start: declaration.endIndex } : scope);
+        !member && scope && (language === 'swift' || gradle) ? { ...scope, start: declaration.endIndex } : scope);
     }
     // `abstract`/`external` Dart fields have no storage and behave like getters.
     if (language === 'dart' && parent.type === 'identifier_list' && parent.parent?.type === 'declaration') {
@@ -639,6 +642,8 @@ function classify(root, source, language) {
     if (roles.has(node.id)) return roles.get(node.id);
     const parent = node.parent;
     if (language === 'swift' && node.firstChild?.type === 'async') return 'yellow';
+    if (gradle && parent.type === 'dotted_identifier' &&
+        ['.', '?.', '*.', '.@', '.&'].includes(node.previousSibling?.type)) return 'purple';
     if (language === 'sql') {
       if (ancestor(node, (item) => item.type === 'invocation')) return 'yellow';
       return ancestor(node, (item) => item.type === 'field') ? 'purple' : 'blue';
@@ -658,6 +663,15 @@ function classify(root, source, language) {
         Number(contains(b, node)) - Number(contains(a, node)) ||
         (a.end - a.start) - (b.end - b.start) || b.node.startIndex - a.node.startIndex);
     const binding = candidates[0];
+    if (gradle && !binding) {
+      if (node.text === 'it' && ancestor(node, (item) => item.type === 'closure')) return 'blue';
+      if (['function_call', 'juxt_function_call'].includes(parent.type) && isField(node, 'function')) return 'purple';
+      if (parent.type === 'assignment' && parent.firstNamedChild?.id === node.id) return 'purple';
+      // Error recovery can leave a command name and its argument as siblings.
+      const next = node.nextSibling;
+      if ((parent.type === 'source_file' || parent.type === 'closure') && next?.type === 'string' &&
+          /^[ \t]+$/.test(source.slice(node.endIndex, next.startIndex))) return 'purple';
+    }
     if (language === 'swift' && (node.text === 'Self' ||
         (binding?.kind === 'type' && parent.type === 'navigation_expression' && isField(node, 'target')))) return 'white';
     if (binding?.kind === 'namespace') return 'yellow';
@@ -674,7 +688,7 @@ function classify(root, source, language) {
       'field_pattern'].includes(parent.type) &&
         (isField(node, 'name') || isField(node, 'field') || firstIdentifier(parent)?.id === node.id)) return 'purple';
     if (binding?.kind === 'constant') return 'blue';
-    if (binding?.kind === 'variable') return binding.global &&
+    if (binding?.kind === 'variable') return binding.global && !gradle &&
       !['just', 'makefile', 'shellscript', 'ruby'].includes(language) ? 'yellow' : 'blue';
     if (propertyNode(node)) return 'purple';
     if (language === 'go' && parent.type === 'literal_element' && isField(parent, 'key')) return 'purple';
