@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.6
+- **CHANGED**: use lossless Brotli compression for bundled WASM grammars, reducing the installed extension size by about 80% while preserving syntax highlighting
+
 ## 1.0.5
 - **FIXED**: Swift local bindings, class members, and type references use their intended colors, including in files with `try await` conditions
 - **FIXED**: Gradle Groovy DSL calls and properties use member colors, while local script variables use local colors
