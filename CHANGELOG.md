@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.7
+- **FIXED**: Dart named record fields in `typedef` declarations use the purple member color
+
 ## 1.0.6
 - **CHANGED**: use lossless Brotli compression for bundled WASM grammars, reducing the installed extension size by about 80% while preserving syntax highlighting
 

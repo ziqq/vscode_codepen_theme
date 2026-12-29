@@ -534,6 +534,11 @@ function classify(root, source, language) {
       set(node, 'purple');
       continue;
     }
+    if (language === 'dart' && node.type === 'identifier' && parent.type === 'typed_identifier' &&
+        parent.parent?.type === 'record_type_named_field' && ancestor(parent, (item) => item.type === 'type_alias')) {
+      set(node, 'purple');
+      continue;
+    }
     if (language === 'dart' && parent.type === 'representation_declaration' && isField(node, 'name')) {
       declare(node, 'member', classOf(node));
     }
